@@ -1,0 +1,35 @@
+groups:
+  - name: infrastructure_alerts
+    rules:
+
+      - alert: HighCPUUsage
+        expr: system_cpu_percent >= 70
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High CPU usage"
+
+      - alert: HighMemoryUsage
+        expr: system_memory_percent >= 70
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High memory usage"
+
+      - alert: HighDiskUsage
+        expr: system_disk_percent >= 70
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High disk usage"
+
+      - alert: MonitoringServiceDown
+        expr: up{job="ai-cloud-monitor"} == 0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Monitoring service unavailable"

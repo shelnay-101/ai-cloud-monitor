@@ -1,0 +1,8 @@
+fastapi
+uvicorn
+psutil
+docker
+prometheus-client
+requests
+google-genai
+pg8000

@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>AI Cloud Infrastructure Monitor</title>
+
+    <style>
+        body {
+            background: #0f172a;
+            color: #f8fafc;
+            font-family: Arial, sans-serif;
+            padding: 30px;
+        }
+
+        h1 {
+            margin-bottom: 30px;
+        }
+
+        .dashboard {
+            display: grid;
+            grid-template-columns:
+                repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+        }
+
+        .card {
+            background: #1e293b;
+            padding: 25px;
+            border-radius: 12px;
+            border: 1px solid #334155;
+        }
+
+        .value {
+            font-size: 36px;
+            font-weight: bold;
+            color: #38bdf8;
+        }
+        
+        h2 {
+    margin-top: 35px;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+th, td {
+    text-align: left;
+    padding: 15px;
+    border-bottom: 1px solid #334155;
+}
+
+th {
+    color: #94a3b8;
+}
+
+.running {
+    color: #22c55e;
+    font-weight: bold;
+}
+
+.stopped {
+    color: #ef4444;
+    font-weight: bold;
+}
+
+.warning {
+    color: #eab308;
+    font-weight: bold;
+}
+
+.critical {
+    color: #ef4444;
+    font-weight: bold;
+}
+
+button {
+    background: #2563eb;
+    color: white;
+    border: none;
+    border-radius: 6px;
+    padding: 10px 15px;
+    cursor: pointer;
+}
+
+button:hover {
+    background: #1d4ed8;
+}
+
+button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font-family: Arial, sans-serif;
+    line-height: 1.7;
+}
+    </style>
+</head>
+
+<body>
+
+    <h1>AI Cloud Infrastructure Monitor</h1>
+
+    <div class="dashboard">
+
+        <div class="card">
+            <h3>CPU Usage</h3>
+            <div class="value" id="cpu">--%</div>
+        </div>
+
+        <div class="card">
+            <h3>Memory Usage</h3>
+            <div class="value" id="memory">--%</div>
+        </div>
+
+        <div class="card">
+            <h3>Disk Usage</h3>
+            <div class="value" id="disk">--%</div>
+        </div>
+
+        <div class="card">
+            <h3>System Status</h3>
+            <div class="value" id="status">--</div>
+        </div>
+
+    </div>
+    
+    <h2>Docker Containers</h2>
+
+<div class="card">
+    <table>
+        <thead>
+            <tr>
+                <th>Container Name</th>
+                <th>Image</th>
+                <th>Status</th>
+            </tr>
+        </thead>
+
+        <tbody id="container-table">
+        </tbody>
+    </table>
+</div>
+
+<h2>Incident History</h2>
+
+<div class="card">
+    <table>
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Severity</th>
+                <th>Problem</th>
+                <th>Created At</th>
+                <th>Action</th>
+            </tr>
+        </thead>
+
+        <tbody id="incident-table">
+        </tbody>
+    </table>
+</div>
+
+<h2>AI Incident Analysis</h2>
+
+<div class="card">
+    <pre id="analysis-output">Select an incident to analyze.</pre>
+</div>
+    
+    <script>
+    function updateMetric(id, value) {
+    const element = document.getElementById(id);
+
+    element.textContent = value + "%";
+
+    if (value >= 90) {
+        element.style.color = "#ef4444";
+    } else if (value >= 70) {
+        element.style.color = "#eab308";
+    } else {
+        element.style.color = "#22c55e";
+    }
+}
+    async function loadMetrics() {
+        try {
+            const response = await fetch("/metrics/system");
+
+            if (!response.ok) {
+                throw new Error("Failed to load metrics");
+            }
+
+            const data = await response.json();
+
+            updateMetric("cpu", data.cpu_percent);
+            updateMetric("memory", data.memory_percent);
+            updateMetric("disk", data.disk_percent);
+
+            document.getElementById("status").textContent =
+                "ONLINE";
+
+            document.getElementById("status").style.color =
+                "#22c55e";
+
+        } catch (error) {
+            console.error(error);
+
+            document.getElementById("status").textContent =
+                "OFFLINE";
+
+            document.getElementById("status").style.color =
+                "#ef4444";
+        }
+    }
+    
+    async function loadContainers() {
+    const table = document.getElementById("container-table");
+
+    try {
+        const response = await fetch("/metrics/containers");
+
+        if (!response.ok) {
+            throw new Error("Docker unavailable");
+        }
+
+        const data = await response.json();
+
+        table.replaceChildren();
+
+        for (const container of data.containers) {
+            const row = table.insertRow();
+
+            row.insertCell().textContent = container.name;
+
+            row.insertCell().textContent = container.image;
+
+            const status = row.insertCell();
+
+            status.textContent = container.status.toUpperCase();
+
+            status.className =
+                container.status === "running"
+                ? "running"
+                : "stopped";
+        }
+
+    } catch (error) {
+        table.replaceChildren();
+
+        const cell = table.insertRow().insertCell();
+
+        cell.colSpan = 3;
+        cell.textContent = "Unable to retrieve Docker containers";
+
+        console.error(error);
+    }
+}
+
+async function loadIncidents() {
+    const table = document.getElementById("incident-table");
+
+    try {
+        const response = await fetch("/incidents");
+
+        if (!response.ok) {
+            throw new Error("Unable to load incidents");
+        }
+
+        const data = await response.json();
+
+        table.replaceChildren();
+
+        for (const incident of data.incidents) {
+            const row = table.insertRow();
+
+            row.insertCell().textContent = incident.id;
+
+            const severity = row.insertCell();
+            severity.textContent = incident.severity.toUpperCase();
+            severity.className = incident.severity;
+
+            row.insertCell().textContent =
+                incident.anomalies.map(
+                    anomaly => anomaly.message
+                ).join(", ");
+
+            row.insertCell().textContent =
+                new Date(incident.created_at).toLocaleString();
+
+            const button = document.createElement("button");
+
+            button.textContent = incident.analysis
+                ? "View Analysis"
+                : "Analyze with AI";
+
+            button.onclick = () => analyzeIncident(incident.id);
+
+            row.insertCell().appendChild(button);
+        }
+
+    } catch (error) {
+        table.replaceChildren();
+
+        const cell = table.insertRow().insertCell();
+
+        cell.colSpan = 5;
+        cell.textContent = "Unable to retrieve incidents";
+
+        console.error(error);
+    }
+}
+
+let analyzing = false;
+
+async function analyzeIncident(incidentId) {
+    if (analyzing) {
+        return;
+    }
+
+    analyzing = true;
+
+    const output = document.getElementById("analysis-output");
+
+    output.textContent = "Loading AI analysis...";
+
+    try {
+        const response = await fetch(
+            `/incidents/${incidentId}/analyze`,
+            {
+                method: "POST"
+            }
+        );
+
+        if (!response.ok) {
+            throw new Error("AI analysis failed");
+        }
+
+        const data = await response.json();
+
+        output.textContent = data.analysis;
+
+        await loadIncidents();
+
+    } catch (error) {
+        output.textContent =
+            "Unable to analyze incident. Please try again.";
+
+        console.error(error);
+
+    } finally {
+        analyzing = false;
+    }
+}
+
+    loadMetrics();
+
+    setInterval(loadMetrics, 5000);
+    
+    loadContainers();
+    
+    setInterval(loadContainers, 10000);
+    
+    loadIncidents();
+    setInterval(loadIncidents, 15000);
+</script>
+
+</body>
+</html>
